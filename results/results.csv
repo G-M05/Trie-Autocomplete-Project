@@ -1,0 +1,9 @@
+implementation,dictionary_size,prefix,queries,elapsed_seconds,queries_per_second
+linear,1000,zzzz,100,0.184690,541.45
+trie,1000,zzzz,100,0.085051,1175.77
+linear,5000,zzzz,100,0.049033,2039.44
+trie,5000,zzzz,100,0.009030,11074.61
+linear,10000,zzzz,100,0.164253,608.82
+trie,10000,zzzz,100,0.013612,7346.32
+linear,50000,zzzz,100,4.028940,24.82
+trie,50000,zzzz,100,0.070984,1408.76
