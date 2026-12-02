@@ -2,10 +2,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <iostream>
+using namespace std;
 
 #define maxlettersize 26
 #define BufferingWord_SIZE 256
-using namespace std;
 
 typedef struct TrieNode 
 {
@@ -14,7 +15,7 @@ typedef struct TrieNode
 } TrieNode;
 
 typedef enum {  // results
-    insertGOOD;
+    insertGOOD,
     insertDUPE,
     insertBAD,
     insertNoMemory
@@ -23,7 +24,7 @@ InsertResult;
 
 static TrieNode *create_node(void) 
 {    // create node
-    return calloc(1, sizeof(TrieNode));
+    return (TrieNode *)calloc(1, sizeof(TrieNode));
 }
 
 static int word_to_index(char character) 
@@ -91,21 +92,6 @@ static TrieNode *LF_prefix_NODE(TrieNode *root, const char *prefix) { // trie fo
 
     return current;
 }
-// load from txt file.
-static int load_dictionary(TrieNode *root, const char *filename) {
-    FILE *file = fopen(filename, "r");
-        if (file == NULL) {
-            perror("Error opening dictionary");
-            return 0;
-    }
-
-    char word[BufferingWord_SIZE];
-    int loaded = 0;
-    while (fgets(word, sizeof(word), file) != NULL) {
-        word[strcspn(word, "\r\n")] = '\0';
-         if (word[0] == '\0') {
-    continue;
-}
 
 // print words under given node.
 static void print_complete(const TrieNode *node, char *word, size_t depth, 
@@ -150,6 +136,22 @@ static int autocomplete(TrieNode *root, const char *prefix) {
     return number_found;
 }
 
+// load from txt file.
+static int load_dictionary(TrieNode *root, const char *filename) {
+    FILE *file = fopen(filename, "r");
+        if (file == NULL) {
+            perror("Error opening dictionary");
+            return 0;
+    }
+
+    char word[BufferingWord_SIZE];
+    int loaded = 0;
+
+    while (fgets(word, sizeof(word), file) != NULL) {
+        word[strcspn(word, "\r\n")] = '\0';
+         if (word[0] == '\0') {
+    continue;
+}
 
 
 InsertResult result = insert_word(root, word);
@@ -194,10 +196,10 @@ int main(void) {
 
  if (root == NULL) {
         fprintf(stderr, "Error: unable to allocate memory.\n");
-        return exit_FAIL;
+        return EXIT_FAILURE;
         }
 
-    int exit_status = exit_SUCCEED;
+    int exit_status = EXIT_SUCCESS;
     char line[BufferingWord_SIZE];
     printf("Trie Autocomplete\n");
     printf("Type 'help' to see available commands.\n\n");
@@ -226,7 +228,7 @@ int main(void) {
 if (loaded < 0) 
 {
     fprintf(stderr, "Error: unable to allocate memory.\n");
-    exit_status = exit_FAIL;
+    exit_status = EXIT_FAILURE;
     break;
 }
 printf("Loaded %d new word(s).\n", loaded);
@@ -267,7 +269,7 @@ printf("Loaded %d new word(s).\n", loaded);
      // insert memory, last out of 4
      else { 
             fprintf(stderr, "Error: unable to allocate memory.\n");
-            exit_status = exit_FAIL;
+            exit_status = EXIT_FAILURE;
             break;
         }
         } else if (strcmp(command, "help") == 0) {
