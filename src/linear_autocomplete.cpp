@@ -11,13 +11,13 @@ using namespace std;
 static char words[MaxNumWords][BufferingWord_SIZE];
 static int word_count = 0;
 
-static void trim_newline(char *text) 
+static void trimnewline(char *text) 
 {
     text[strcspn(text, "\r\n")] = '\0';
 }
 
 // if 2 strings same word
-static int same_words(const char *first, const char *second) 
+static int samewords(const char *first, const char *second) 
 {
     while (*first != '\0' && *second != '\0') 
     {
@@ -50,7 +50,7 @@ static int insert_word(const char *word) {
 
     for (int i = 0; i < word_count; i++) 
     {
-        if (same_words(words[i], word)) 
+        if (samewords(words[i], word)) 
         {
             return 0;
         }
@@ -70,15 +70,16 @@ static int load_dictionary(const char *filename)
 {
     FILE *file = fopen(filename, "r");
     if (file == NULL) {
-        perror("Error opening dictionary");
+        perror("Cannot load dictionary");
         return 0;
     }
 
     char word[BufferingWord_SIZE];
     int loadnum = 0;
 
-    while (fgets(word, sizeof(word), file) != NULL) {
-        trim_newline(word);
+    while (fgets(word, sizeof(word), file) != NULL) 
+    {
+        trimnewline(word);
         if (insert_word(word)) {
             loadnum++;
         }
