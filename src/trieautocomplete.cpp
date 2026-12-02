@@ -43,7 +43,6 @@ static InsertResult insert_word(TrieNode *root, const char *word) { // add word 
         return insertBAD;
     }
 
-    // validate whole word first. if bad character no orphan nodes 
     for (size_t i = 0; word[i] != '\0'; i++) 
     {
         if (word_to_index(word[i]) < 0) 
@@ -137,19 +136,24 @@ static int autocomplete(TrieNode *root, const char *prefix) {
 }
 
 // load from txt file.
-static int load_dictionary(TrieNode *root, const char *filename) {
+static int load_dictionary(TrieNode *root, const char *filename) 
+{
     FILE *file = fopen(filename, "r");
-        if (file == NULL) {
-            perror("Error opening dictionary");
+        if (file == NULL) 
+        {
+            perror("Cannot load dictionary");
             return 0;
     }
 
     char word[BufferingWord_SIZE];
     int loaded = 0;
 
-    while (fgets(word, sizeof(word), file) != NULL) {
+    while (fgets(word, sizeof(word), file) != NULL) 
+    {
         word[strcspn(word, "\r\n")] = '\0';
-         if (word[0] == '\0') {
+         if (word[0] == '\0')
+        
+ {
     continue;
 }
 
