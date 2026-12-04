@@ -101,7 +101,12 @@ static int insert_word(const char* word) {
 }
 
 // Load words from a dictionary file
+
 static int load_dictionary(const char* filename) {
+    if (word_count != 0) {
+        printf("Dictionary already loaded. Restart the program.\n");
+        return 0;
+    }
 
     FILE* file = fopen(filename, "r");
 
@@ -114,18 +119,26 @@ static int load_dictionary(const char* filename) {
     int loaded = 0;
 
     while (fgets(word, sizeof(word), file) != NULL) {
-
         trim_newline(word);
 
-        if (insert_word(word)) {
-            loaded++;
+        if (word_count >= MAX_WORDS) {
+            break;
         }
+
+        if (word[0] == '\0') {
+            continue;
+        }
+
+        // Store words directly without duplicate checking
+        strcpy(words[word_count], word);
+        word_count++;
+        loaded++;
     }
 
     fclose(file);
-
     return loaded;
 }
+
 
 // Count matching words without printing them
 static int count_matches(const char* prefix) {
@@ -201,6 +214,10 @@ int main(void) {
         argument[0] = '\0';
 
         sscanf(line, "%255s %255s", command, argument);
+        // Make commands case-insensitive
+        for (int i = 0; command[i] != '\0'; i++) {
+            command[i] = (char)tolower((unsigned char)command[i]);
+        }
 
         // Load dictionary
         if (strcmp(command, "load") == 0) {
