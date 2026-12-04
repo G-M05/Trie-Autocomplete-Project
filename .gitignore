@@ -1,3 +1,18 @@
 trie_autocomplete
 *.o
 .DS_Store
+
+# Visual Studio temporary files
+.vs/
+
+# Compiled files
+*.exe
+*.obj
+*.pdb
+*.ilk
+
+# Build directories
+Debug/
+Release/
+x64/
+x86/

@@ -5,7 +5,7 @@
 #include <iostream>
 using namespace std;
 
-#define MaxNumWords 100000
+#define MaxNumWords 500000
 #define BufferingWord_SIZE 256
 
 static char words[MaxNumWords][BufferingWord_SIZE];
