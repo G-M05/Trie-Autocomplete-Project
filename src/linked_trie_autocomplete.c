@@ -2,7 +2,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #include <windows.h>
 #include <psapi.h>
 
@@ -470,14 +469,20 @@ int main(void)
             printf("Loading dictionary...\n");
             fflush(stdout);
 
-            clock_t start = clock();
+            LARGE_INTEGER start;
+            LARGE_INTEGER end;
+
+            // Start the high-resolution dictionary loading timer.
+            QueryPerformanceCounter(&start);
 
             int loaded = load_dictionary(root, argument);
 
-            clock_t end = clock();
+            // Stop the dictionary loading timer.
+            QueryPerformanceCounter(&end);
 
             double elapsed =
-                (double)(end - start) / CLOCKS_PER_SEC;
+                (double)(end.QuadPart - start.QuadPart)
+                / frequency.QuadPart;
 
             printf("Loaded %d new word(s).\n", loaded);
             printf("Loading time: %.6f seconds\n", elapsed);
