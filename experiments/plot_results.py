@@ -16,6 +16,12 @@ IMPLEMENTATIONS = {
     "trie": "Array Trie",
     "linked_trie": "Linked-List Trie",
 }
+# Keeps implementation colors consistent across graphs.
+COLORS = {
+    "linear": "tab:blue",
+    "trie": "tab:orange",
+    "linked_trie": "tab:green",
+}
 
 
 # Reads the averaged experiment results.
@@ -46,6 +52,7 @@ def create_graph(rows, sizes, measurement, ylabel, title, filename):
             [values[size] for size in sizes],
             marker="o",
             label=label,
+            color=COLORS[implementation],
         )
 
     plt.xscale("log")
@@ -102,12 +109,7 @@ def create_speedup_graph(rows, sizes):
             else:
                 speedups.append(float("nan"))
 
-        plt.plot(
-            sizes,
-            speedups,
-            marker="o",
-            label=IMPLEMENTATIONS[implementation],
-        )
+        plt.plot(sizes,speedups,marker="o",label=IMPLEMENTATIONS[implementation],color=COLORS[implementation],)
 
     plt.xscale("log")
     plt.xticks(sizes, [f"{size:,}" for size in sizes])
@@ -116,10 +118,11 @@ def create_speedup_graph(rows, sizes):
     plt.ylabel("Speedup (times faster than linear)")
     plt.title("Trie Search Speedup Compared with Linear Search")
 
-    plt.axhline(1, linestyle="--", label="Linear baseline")
+    plt.figtext(0.5,0.01,"Speedup calculated using mean search times from five trials.",ha="center",fontsize=9,)
+    plt.axhline(1,linestyle="--",color=COLORS["linear"],label="Linear baseline",)
     plt.grid(True, alpha=0.3)
     plt.legend()
-    plt.tight_layout()
+    plt.tight_layout(rect=[0, 0.04, 1, 1])
 
     plt.savefig(FIGURES_DIR / "search_speedup.png", dpi=200)
     plt.close()
@@ -144,18 +147,25 @@ def create_memory_reduction_graph(rows, sizes):
                 row["dictionary_ram_mb"]
             )
 
-    reductions = []
+    # Excludes the smallest dataset because its RAM
+    # difference is too small for a reliable percentage.
+    graph_sizes = []
 
     for size in sizes:
+
+        if size > 100:
+            graph_sizes.append(size)
+
+    reductions = []
+
+    for size in graph_sizes:
 
         array_memory = memory["trie"][size]
         linked_memory = memory["linked_trie"][size]
 
         if array_memory > 0 and linked_memory >= 0:
 
-            reduction = (
-                (array_memory - linked_memory) / array_memory
-            ) * 100
+            reduction = (array_memory - linked_memory) / array_memory * 100
 
         else:
             reduction = float("nan")
@@ -164,10 +174,7 @@ def create_memory_reduction_graph(rows, sizes):
 
     plt.figure(figsize=(9, 5))
 
-    bars = plt.bar(
-        [f"{size:,}" for size in sizes],
-        reductions
-    )
+    bars = plt.bar([f"{size:,}" for size in graph_sizes],reductions,color=COLORS["linked_trie"],)
 
     plt.bar_label(bars, fmt="%.1f%%", padding=3)
 
@@ -178,7 +185,10 @@ def create_memory_reduction_graph(rows, sizes):
     plt.axhline(0, linewidth=1)
     plt.grid(axis="y", alpha=0.3)
     plt.margins(y=0.15)
-    plt.tight_layout()
+
+    plt.figtext(0.5,0.01,"100-word dataset omitted due to small RAM differences.",ha="center",fontsize=9,)
+
+    plt.tight_layout(rect=[0, 0.04, 1, 1])
 
     plt.savefig(
         FIGURES_DIR / "memory_reduction.png",
