@@ -145,6 +145,17 @@ static int insert_word(const char* word)
 {
     int loc = 0;
 
+    // Checks that the word only contains letters.
+    for (int i = 0; word[i] != '\0'; i++)
+    {
+        char letter = (char)tolower((unsigned char)word[i]);
+
+        if (letter < 'a' || letter > 'z')
+        {
+            return 0;
+        }
+    }
+
     // Check whether the array is full or the word is empty.
 
     if (word_count >= MAX_WORDS || word[0] == '\0')
@@ -482,7 +493,7 @@ int main(void)
             }
             else
             {
-                printf("Word was not inserted. It may already exist or be too long.\n");
+                printf("Word was not inserted. Use letters A-Z only, or the word already exists, is too long, or the array is full.\n");
             }
         }
 

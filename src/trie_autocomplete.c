@@ -98,18 +98,20 @@ static int insert_word(TrieNode* root, const char* word)
     int i;
     int index;
 
+    // Checks the entire word before creating any nodes.
+    for (i = 0; word[i] != '\0'; i++)
+    {
+        if (word_to_index(word[i]) < 0)
+        {
+            return 0;
+        }
+    }
+
     for (i = 0; word[i] != '\0'; i++)
     {
         index = word_to_index(word[i]);
 
-        // Makes sure the character is a valid letter.
-        if (index < 0)
-        {
-            return 0;
-        }
-
-        // If the letter does not have a node yet, create one.
-        // Otherwise, use the node that already exists.
+        // Creates a new node if the letter does not exist.
         if (current->children[index] == NULL)
         {
             current->children[index] = create_node();
@@ -118,7 +120,7 @@ static int insert_word(TrieNode* root, const char* word)
         current = current->children[index];
     }
 
-    // Checks if the word has already been inserted.
+    // Checks if the word already exists.
     if (current->is_end_of_word)
     {
         return 0;
@@ -129,6 +131,7 @@ static int insert_word(TrieNode* root, const char* word)
 
     return 1;
 }
+
 
 
 // Goes through the Trie until the end of the prefix is reached.
@@ -251,8 +254,13 @@ static int autocomplete(TrieNode* root, const char* prefix)
         return 0;
     }
 
-    // Starts the word with the prefix before adding more letters.
-    strcpy(word, prefix);
+    // Converts the prefix to lowercase before displaying suggestions.
+    for (int i = 0; i < prefix_length; i++)
+    {
+        word[i] = (char)tolower((unsigned char)prefix[i]);
+    }
+
+    word[prefix_length] = '\0';
 
     print_completions(prefix_node,
         word,
