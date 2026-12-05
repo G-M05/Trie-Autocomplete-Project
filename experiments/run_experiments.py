@@ -18,7 +18,7 @@ PREFIX_FILE = DATA_DIR / "search_prefixes.txt"
 
 DATASET_SIZES = [100, 1000, 10000, 100000, 333862]
 REPETITIONS = 1000
-TRIALS = 3
+TRIALS = 5
 
 
 # Reads the search prefixes from the generated file.
@@ -215,7 +215,7 @@ def main():
 
             trial_rows = []
 
-            # Runs each experiment three times.
+            # Runs each experiment five times.
             for trial in range(1, TRIALS + 1):
 
                 print(
@@ -309,7 +309,7 @@ def main():
                 print()
 
 
-            # Averages the measurements from the three trials.
+            # Averages the measurements from the five trials.
             average_rows.append(
                 {
                     "implementation": name,
