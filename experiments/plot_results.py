@@ -26,7 +26,7 @@ def read_results():
 
 
 # Creates a comparison graph for all three programs.
-def create_graph(rows, sizes, measurement, ylabel, title, filename):
+def create_graph(rows, sizes, measurement, ylabel, title, filename, log_y=False):
 
     plt.figure(figsize=(9, 5))
 
@@ -49,6 +49,12 @@ def create_graph(rows, sizes, measurement, ylabel, title, filename):
         )
 
     plt.xscale("log")
+
+    # Uses a logarithmic y-axis when all measurements are positive.
+    if log_y:
+        if all(float(row[measurement]) > 0 for row in rows):
+            plt.yscale("log")
+
     plt.xticks(sizes, [f"{size:,}" for size in sizes])
 
     plt.xlabel("Dictionary size (words)")
@@ -188,7 +194,7 @@ def main():
         int(row["dictionary_size"]) for row in rows
     })
 
-    # Graph 1: dictionary loading time.
+        # Graph 1: dictionary loading time.
     create_graph(
         rows,
         sizes,
@@ -196,6 +202,7 @@ def main():
         "Loading time (seconds)",
         "Dictionary Loading Time Comparison",
         "loading_time.png",
+        log_y=True,
     )
 
     # Graph 2: average search time.
@@ -206,6 +213,7 @@ def main():
         "Average search time (ms)",
         "Autocomplete Search Time Comparison",
         "search_time.png",
+        log_y=True,
     )
 
     # Graph 3: current RAM usage.
@@ -216,6 +224,7 @@ def main():
         "Current RAM usage (MB)",
         "Current Memory Usage Comparison",
         "current_ram.png",
+        log_y=True,
     )
 
     # Graph 4: peak RAM usage.
@@ -226,6 +235,7 @@ def main():
         "Peak RAM usage (MB)",
         "Peak Memory Usage Comparison",
         "peak_ram.png",
+        log_y=True,
     )
 
     # Graph 5: total execution time.
@@ -243,6 +253,17 @@ def main():
 
     # Graph 7: memory reduction.
     create_memory_reduction_graph(rows, sizes)
+
+    # Graph 8: additional RAM used after loading the dictionary.
+    create_graph(
+        rows,
+        sizes,
+        "dictionary_ram_mb",
+        "Additional RAM usage (MB)",
+        "Estimated Dictionary Memory Usage",
+        "dictionary_ram.png",
+        log_y=True,
+    )
 
     print(f"Created graphs in {FIGURES_DIR}")
 

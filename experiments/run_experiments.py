@@ -102,7 +102,7 @@ def benchmark(executable, dictionary, prefixes):
     if (
         not loaded_words
         or not loading_times
-        or not current_ram
+        or len(current_ram) < 2
         or not peak_ram
         or len(search_times) != REPETITIONS
         or len(suggestions) != REPETITIONS
@@ -125,11 +125,19 @@ def benchmark(executable, dictionary, prefixes):
     for count in suggestions:
         suggestion_counts.append(int(count))
 
+    # Calculates the additional RAM used after loading.
+    startup_ram = float(current_ram[0])
+    after_load_ram = float(current_ram[1])
+    dictionary_ram = after_load_ram - startup_ram
+
     return {
         "words_loaded": int(loaded_words[0]),
         "elapsed_seconds": elapsed,
         "loading_seconds": float(loading_times[0]),
         "average_search_ms": average_search_time,
+        "startup_ram_mb": startup_ram,
+        "after_load_ram_mb": after_load_ram,
+        "dictionary_ram_mb": dictionary_ram,
         "current_ram_mb": float(current_ram[-1]),
         "peak_ram_mb": max(float(value) for value in peak_ram),
         "total_suggestions": sum(suggestion_counts),
@@ -252,6 +260,9 @@ def main():
                     "elapsed_seconds": measurements["elapsed_seconds"],
                     "loading_seconds": measurements["loading_seconds"],
                     "average_search_ms": measurements["average_search_ms"],
+                    "startup_ram_mb": measurements["startup_ram_mb"],
+                    "after_load_ram_mb": measurements["after_load_ram_mb"],
+                    "dictionary_ram_mb": measurements["dictionary_ram_mb"],
                     "current_ram_mb": measurements["current_ram_mb"],
                     "peak_ram_mb": measurements["peak_ram_mb"],
                     "total_suggestions": measurements["total_suggestions"],
@@ -271,6 +282,21 @@ def main():
                 )
 
                 print(
+                    f"Startup RAM: "
+                    f"{row['startup_ram_mb']:.2f} MB"
+                )
+
+                print(
+                    f"After-load RAM: "
+                    f"{row['after_load_ram_mb']:.2f} MB"
+                )
+
+                print(
+                    f"Dictionary RAM: "
+                    f"{row['dictionary_ram_mb']:.2f} MB"
+                )
+
+                print(
                     f"Current RAM: "
                     f"{row['current_ram_mb']:.2f} MB"
                 )
@@ -281,6 +307,7 @@ def main():
                 )
 
                 print()
+
 
             # Averages the measurements from the three trials.
             average_rows.append(
@@ -315,6 +342,24 @@ def main():
                         ), 2
                     ),
 
+                    "startup_ram_mb": round(
+                         calculate_average(
+                             trial_rows, "startup_ram_mb"
+                         ), 2
+                    ),
+
+                    "after_load_ram_mb": round(
+                        calculate_average(
+                            trial_rows, "after_load_ram_mb"
+                        ), 2
+                    ),
+
+                    "dictionary_ram_mb": round(
+                        calculate_average(
+                            trial_rows, "dictionary_ram_mb"
+                        ), 2
+                    ),
+
                     "peak_ram_mb": round(
                         calculate_average(
                             trial_rows, "peak_ram_mb"
@@ -333,7 +378,7 @@ def main():
 
     print(f"Individual trials saved to {TRIALS_FILE}")
     print(f"Averaged results saved to {RESULTS_FILE}")
-
+    
 
 if __name__ == "__main__":
     main()
