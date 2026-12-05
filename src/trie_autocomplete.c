@@ -12,18 +12,23 @@
 #define ALPHABET_SIZE 26
 #define WORD_BUFFER_SIZE 256
 
-typedef struct TrieNode {
+// Each node has 26 child pointers, one for each letter
+// of the alphabet, and a flag to mark the end of a word.
+typedef struct TrieNode
+{
     struct TrieNode* children[ALPHABET_SIZE];
     int is_end_of_word;
 } TrieNode;
 
-// Display current and peak memory usage
-static void print_memory(void) {
+
+// Gets the current and peak RAM usage of the program.
+static void print_memory(void)
+{
     PROCESS_MEMORY_COUNTERS pmc;
 
     if (GetProcessMemoryInfo(GetCurrentProcess(),
-        &pmc, sizeof(pmc))) {
-
+        &pmc, sizeof(pmc)))
+    {
         double current_memory =
             (double)pmc.WorkingSetSize / (1024.0 * 1024.0);
 
@@ -35,11 +40,34 @@ static void print_memory(void) {
     }
 }
 
-// Create a new Trie node
-static TrieNode* create_node(void) {
-    TrieNode* node = calloc(1, sizeof(*node));
 
-    if (node == NULL) {
+// Removes the newline at the end of a word read from the file.
+static void trim_newline(char* text)
+{
+    int i = 0;
+
+    while (text[i] != '\0')
+    {
+        if (text[i] == '\n' || text[i] == '\r')
+        {
+            text[i] = '\0';
+            return;
+        }
+
+        i++;
+    }
+}
+
+
+// Creates a new node with all its children initially empty.
+static TrieNode* create_node(void)
+{
+    TrieNode* node;
+
+    node = calloc(1, sizeof(TrieNode));
+
+    if (node == NULL)
+    {
         fprintf(stderr, "Error: unable to allocate memory.\n");
         exit(EXIT_FAILURE);
     }
@@ -47,52 +75,77 @@ static TrieNode* create_node(void) {
     return node;
 }
 
-// Convert a character to an index from 0 to 25
-static int word_to_index(char character) {
+
+// Converts each letter to an index between 0 and 25.
+// Lowercase and uppercase letters are treated the same.
+static int word_to_index(char character)
+{
     character = (char)tolower((unsigned char)character);
 
-    if (character < 'a' || character > 'z') {
+    if (character < 'a' || character > 'z')
+    {
         return -1;
     }
 
     return character - 'a';
 }
 
-// Insert a word into the Trie
-static int insert_word(TrieNode* root, const char* word) {
+
+// Inserts a word into the Trie starting from the root.
+static int insert_word(TrieNode* root, const char* word)
+{
     TrieNode* current = root;
+    int i;
+    int index;
 
-    for (size_t i = 0; word[i] != '\0'; i++) {
-        int index = word_to_index(word[i]);
+    for (i = 0; word[i] != '\0'; i++)
+    {
+        index = word_to_index(word[i]);
 
-        if (index < 0) {
+        // Makes sure the character is a valid letter.
+        if (index < 0)
+        {
             return 0;
         }
 
-        if (current->children[index] == NULL) {
+        // If the letter does not have a node yet, create one.
+        // Otherwise, use the node that already exists.
+        if (current->children[index] == NULL)
+        {
             current->children[index] = create_node();
         }
 
         current = current->children[index];
     }
 
-    if (current->is_end_of_word) {
+    // Checks if the word has already been inserted.
+    if (current->is_end_of_word)
+    {
         return 0;
     }
 
+    // Marks the last node as the end of a word.
     current->is_end_of_word = 1;
+
     return 1;
 }
 
-// Find the node corresponding to a prefix
+
+// Goes through the Trie until the end of the prefix is reached.
 static TrieNode* find_prefix_node(TrieNode* root,
-    const char* prefix) {
+    const char* prefix)
+{
     TrieNode* current = root;
+    int i;
+    int index;
 
-    for (size_t i = 0; prefix[i] != '\0'; i++) {
-        int index = word_to_index(prefix[i]);
+    for (i = 0; prefix[i] != '\0'; i++)
+    {
+        index = word_to_index(prefix[i]);
 
-        if (index < 0 || current->children[index] == NULL) {
+        // If a letter is missing, the prefix does not exist.
+        if (index < 0 || current->children[index] == NULL)
+        {
             return NULL;
         }
 
@@ -102,20 +155,30 @@ static TrieNode* find_prefix_node(TrieNode* root,
     return current;
 }
 
-// Count matching words without printing them
-static int count_completions(const TrieNode* node) {
-    if (node == NULL) {
+
+// Recursively counts the words that share the given prefix.
+// This is done separately from printing for accurate timing.
+static int count_completions(const TrieNode* node)
+{
+    int count = 0;
+    int i;
+
+    // Base case for the recursive function.
+    if (node == NULL)
+    {
         return 0;
     }
 
-    int count = 0;
-
-    if (node->is_end_of_word) {
+    if (node->is_end_of_word)
+    {
         count++;
     }
 
-    for (int i = 0; i < ALPHABET_SIZE; i++) {
-        if (node->children[i] != NULL) {
+    // Goes through the children and adds their word counts.
+    for (i = 0; i < ALPHABET_SIZE; i++)
+    {
+        if (node->children[i] != NULL)
+        {
             count += count_completions(node->children[i]);
         }
     }
@@ -123,96 +186,144 @@ static int count_completions(const TrieNode* node) {
     return count;
 }
 
-// Display all matching words
+
+// Recursively goes through the Trie to display matching words.
+// Depth keeps track of the current position in the word.
 static void print_completions(const TrieNode* node,
-    char* word, size_t depth,
-    int* number_found) {
-    if (node == NULL) {
+    char* word,
+    int depth,
+    int* number_found)
+{
+    int i;
+
+    if (node == NULL)
+    {
         return;
     }
 
-    if (node->is_end_of_word) {
+    // Prints the word whenever the end of a word is reached.
+    if (node->is_end_of_word)
+    {
         word[depth] = '\0';
+
         printf("  %s\n", word);
+
         (*number_found)++;
     }
 
-    for (int i = 0; i < ALPHABET_SIZE; i++) {
-        if (node->children[i] != NULL) {
+    // Adds the next letter and continues down the Trie.
+    // Going from 0 to 25 displays words in alphabetical order.
+    for (i = 0; i < ALPHABET_SIZE; i++)
+    {
+        if (node->children[i] != NULL)
+        {
             word[depth] = (char)('a' + i);
 
             print_completions(node->children[i],
-                word, depth + 1,
+                word,
+                depth + 1,
                 number_found);
         }
     }
 }
 
-// Search for a prefix and display suggestions
-static int autocomplete(TrieNode* root, const char* prefix) {
-    TrieNode* prefix_node = find_prefix_node(root, prefix);
 
-    if (prefix_node == NULL) {
-        return 0;
-    }
-
+// Finds the prefix and displays all possible completions.
+static int autocomplete(TrieNode* root, const char* prefix)
+{
+    TrieNode* prefix_node;
     char word[WORD_BUFFER_SIZE];
-    size_t prefix_length = strlen(prefix);
 
-    if (prefix_length >= sizeof(word)) {
-        return 0;
-    }
-
-    strcpy(word, prefix);
-
+    int prefix_length;
     int number_found = 0;
 
-    print_completions(prefix_node, word,
-        prefix_length, &number_found);
+    prefix_node = find_prefix_node(root, prefix);
+
+    if (prefix_node == NULL)
+    {
+        return 0;
+    }
+
+    prefix_length = (int)strlen(prefix);
+
+    if (prefix_length >= WORD_BUFFER_SIZE)
+    {
+        return 0;
+    }
+
+    // Starts the word with the prefix before adding more letters.
+    strcpy(word, prefix);
+
+    print_completions(prefix_node,
+        word,
+        prefix_length,
+        &number_found);
 
     return number_found;
 }
 
-// Load words from a dictionary file
-static int load_dictionary(TrieNode* root,
-    const char* filename) {
-    FILE* file = fopen(filename, "r");
 
-    if (file == NULL) {
+// Reads words from the dictionary and inserts them into the Trie.
+static int load_dictionary(TrieNode* root,
+    const char* filename)
+{
+    FILE* file;
+    char word[WORD_BUFFER_SIZE];
+
+    int loaded = 0;
+
+    file = fopen(filename, "r");
+
+    if (file == NULL)
+    {
         perror("Error opening dictionary");
         return 0;
     }
 
-    char word[WORD_BUFFER_SIZE];
-    int loaded = 0;
+    // Reads one word at a time and keeps track of how many
+    // new words were successfully inserted.
+    while (fgets(word, sizeof(word), file) != NULL)
+    {
+        trim_newline(word);
 
-    while (fgets(word, sizeof(word), file) != NULL) {
-        word[strcspn(word, "\r\n")] = '\0';
-
-        if (word[0] != '\0' && insert_word(root, word)) {
-            loaded++;
+        if (word[0] != '\0')
+        {
+            if (insert_word(root, word))
+            {
+                loaded++;
+            }
         }
     }
 
     fclose(file);
+
     return loaded;
 }
 
-// Free all dynamically allocated Trie nodes
-static void free_trie(TrieNode* node) {
-    if (node == NULL) {
+
+// Recursively frees the memory used by the Trie.
+// The children are freed before freeing the parent node.
+static void free_trie(TrieNode* node)
+{
+    int i;
+
+    if (node == NULL)
+    {
         return;
     }
 
-    for (int i = 0; i < ALPHABET_SIZE; i++) {
+    for (i = 0; i < ALPHABET_SIZE; i++)
+    {
         free_trie(node->children[i]);
     }
 
     free(node);
 }
 
-// Display available commands
-static void print_help(void) {
+
+// Displays the commands available to the user.
+static void print_help(void)
+{
     printf("Commands:\n");
     printf("  load <filename>   Load words from a text file\n");
     printf("  search <prefix>   Display autocomplete suggestions\n");
@@ -222,39 +333,57 @@ static void print_help(void) {
     printf("  exit              Quit the program\n");
 }
 
-int main(void) {
+
+int main(void)
+{
     TrieNode* root = create_node();
+
     char line[WORD_BUFFER_SIZE];
 
+    // Sets up the timer used to measure search performance.
     LARGE_INTEGER frequency;
     QueryPerformanceFrequency(&frequency);
 
     printf("Trie Autocomplete\n");
     printf("Type 'help' to see available commands.\n\n");
 
+    // Checks memory usage before loading any words.
     print_memory();
     printf("\n");
 
-    while (1) {
+    // Keeps accepting commands until the user exits.
+    while (1)
+    {
         char command[WORD_BUFFER_SIZE];
         char argument[WORD_BUFFER_SIZE];
 
         printf("> ");
         fflush(stdout);
 
-        if (fgets(line, sizeof(line), stdin) == NULL) {
+        if (fgets(line, sizeof(line), stdin) == NULL)
+        {
             break;
         }
 
         command[0] = '\0';
         argument[0] = '\0';
 
+        // Separates the user's command from its argument.
         sscanf(line, "%255s %255s", command, argument);
 
-        // Load dictionary
-        if (strcmp(command, "load") == 0) {
+        // Converts the command to lowercase so capitalization
+        // does not affect whether a command works.
+        for (int i = 0; command[i] != '\0'; i++)
+        {
+            command[i] = (char)tolower((unsigned char)command[i]);
+        }
 
-            if (argument[0] == '\0') {
+
+        // Loads the dictionary and measures how long it takes.
+        if (strcmp(command, "load") == 0)
+        {
+            if (argument[0] == '\0')
+            {
                 printf("Usage: load <filename>\n");
                 continue;
             }
@@ -262,12 +391,10 @@ int main(void) {
             printf("Loading dictionary...\n");
             fflush(stdout);
 
-            // Start loading timer
             clock_t start = clock();
 
             int loaded = load_dictionary(root, argument);
 
-            // Stop loading timer
             clock_t end = clock();
 
             double elapsed =
@@ -278,12 +405,14 @@ int main(void) {
 
             print_memory();
             printf("\n");
-
-            // Search for a prefix
         }
-        else if (strcmp(command, "search") == 0) {
 
-            if (argument[0] == '\0') {
+
+        // Searches for words that begin with the given prefix.
+        else if (strcmp(command, "search") == 0)
+        {
+            if (argument[0] == '\0')
+            {
                 printf("Usage: search <prefix>\n");
                 continue;
             }
@@ -291,7 +420,6 @@ int main(void) {
             LARGE_INTEGER start;
             LARGE_INTEGER end;
 
-            // Start high-resolution search timer
             QueryPerformanceCounter(&start);
 
             TrieNode* prefix_node =
@@ -299,7 +427,8 @@ int main(void) {
 
             int found = count_completions(prefix_node);
 
-            // Stop timer before printing suggestions
+            // Stops the timer before printing so the terminal
+            // output does not affect the search results.
             QueryPerformanceCounter(&end);
 
             double elapsed =
@@ -308,13 +437,16 @@ int main(void) {
 
             printf("Suggestions for '%s':\n", argument);
 
-            if (found == 0) {
+            if (found == 0)
+            {
                 printf("  No suggestions found.\n");
             }
-            else {
+            else
+            {
                 autocomplete(root, argument);
             }
 
+            // Displays the results used for our comparison.
             printf("\n");
             printf("Total suggestions: %d\n", found);
             printf("Search time: %.9f seconds\n", elapsed);
@@ -323,49 +455,56 @@ int main(void) {
 
             print_memory();
             printf("\n");
-
-            // Manually insert a word
         }
-        else if (strcmp(command, "insert") == 0) {
 
-            if (argument[0] == '\0') {
+
+        // Allows the user to manually insert a word.
+        else if (strcmp(command, "insert") == 0)
+        {
+            if (argument[0] == '\0')
+            {
                 printf("Usage: insert <word>\n");
                 continue;
             }
 
-            if (insert_word(root, argument)) {
+            if (insert_word(root, argument))
+            {
                 printf("Inserted '%s'.\n", argument);
             }
-            else {
+            else
+            {
                 printf("Word was not inserted. Use letters A-Z only, or it already exists.\n");
             }
-
-            // Display memory usage
         }
-        else if (strcmp(command, "memory") == 0) {
 
+
+        // Displays the current and peak memory usage.
+        else if (strcmp(command, "memory") == 0)
+        {
             print_memory();
-
-            // Display help menu
         }
-        else if (strcmp(command, "help") == 0) {
 
+
+        else if (strcmp(command, "help") == 0)
+        {
             print_help();
-
-            // Exit program
         }
+
+
         else if (strcmp(command, "exit") == 0 ||
-            strcmp(command, "quit") == 0) {
-
+            strcmp(command, "quit") == 0)
+        {
             break;
-
         }
-        else if (command[0] != '\0') {
 
+
+        else if (command[0] != '\0')
+        {
             printf("Unknown command. Type 'help' for available commands.\n");
         }
     }
 
+    // Frees the memory allocated for the Trie before exiting.
     free_trie(root);
 
     printf("Program ended.\n");
