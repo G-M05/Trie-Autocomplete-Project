@@ -1,4 +1,6 @@
+linear_autocomplete
 trie_autocomplete
+linked_trie_autocomplete
 *.o
 .DS_Store
 
