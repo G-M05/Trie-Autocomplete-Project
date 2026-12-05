@@ -11,61 +11,238 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RESULTS_FILE = PROJECT_ROOT / "results" / "results.csv"
 FIGURES_DIR = PROJECT_ROOT / "results" / "figures"
 
+IMPLEMENTATIONS = {
+    "linear": "Linear Search",
+    "trie": "Array Trie",
+    "linked_trie": "Linked-List Trie",
+}
 
+
+# Reads the averaged experiment results.
 def read_results():
+
     with RESULTS_FILE.open(newline="", encoding="utf-8") as file:
         return list(csv.DictReader(file))
 
 
-def main():
-    rows = read_results()
-    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+# Creates a comparison graph for all three programs.
+def create_graph(rows, sizes, measurement, ylabel, title, filename):
 
-    sizes = sorted({int(row["dictionary_size"]) for row in rows})
-    elapsed = {"linear": {}, "trie": {}}
+    plt.figure(figsize=(9, 5))
 
-    for row in rows:
-        implementation = row["implementation"]
-        size = int(row["dictionary_size"])
-        elapsed[implementation][size] = float(row["elapsed_seconds"])
+    for implementation, label in IMPLEMENTATIONS.items():
 
-    # Graph 1: elapsed time comparison.
-    plt.figure(figsize=(8, 5))
-    plt.plot(
-        sizes,
-        [elapsed["linear"][size] for size in sizes],
-        marker="o",
-        label="Linear search",
-    )
-    plt.plot(
-        sizes,
-        [elapsed["trie"][size] for size in sizes],
-        marker="o",
-        label="Trie search",
-    )
+        values = {}
+
+        for row in rows:
+
+            if row["implementation"] == implementation:
+
+                size = int(row["dictionary_size"])
+                values[size] = float(row[measurement])
+
+        plt.plot(
+            sizes,
+            [values[size] for size in sizes],
+            marker="o",
+            label=label,
+        )
+
+    plt.xscale("log")
+    plt.xticks(sizes, [f"{size:,}" for size in sizes])
+
     plt.xlabel("Dictionary size (words)")
-    plt.ylabel("Elapsed time (seconds)")
-    plt.title("Autocomplete Performance Comparison")
+    plt.ylabel(ylabel)
+    plt.title(title)
+
     plt.grid(True, alpha=0.3)
     plt.legend()
     plt.tight_layout()
-    plt.savefig(FIGURES_DIR / "elapsed_time_comparison.png", dpi=200)
+
+    plt.savefig(FIGURES_DIR / filename, dpi=200)
     plt.close()
 
-    # Graph 2: speedup of the Trie compared with linear search.
-    speedups = [
-        elapsed["linear"][size] / elapsed["trie"][size]
-        for size in sizes
-    ]
-    plt.figure(figsize=(8, 5))
-    plt.bar([str(size) for size in sizes], speedups)
+
+# Compares Trie search speeds with linear search.
+def create_speedup_graph(rows, sizes):
+
+    search_times = {
+        "linear": {},
+        "trie": {},
+        "linked_trie": {},
+    }
+
+    for row in rows:
+
+        implementation = row["implementation"]
+        size = int(row["dictionary_size"])
+
+        search_times[implementation][size] = float(
+            row["average_search_ms"]
+        )
+
+    plt.figure(figsize=(9, 5))
+
+    for implementation in ["trie", "linked_trie"]:
+
+        speedups = []
+
+        for size in sizes:
+
+            linear_time = search_times["linear"][size]
+            trie_time = search_times[implementation][size]
+
+            if trie_time > 0:
+                speedups.append(linear_time / trie_time)
+            else:
+                speedups.append(float("nan"))
+
+        plt.plot(
+            sizes,
+            speedups,
+            marker="o",
+            label=IMPLEMENTATIONS[implementation],
+        )
+
+    plt.xscale("log")
+    plt.xticks(sizes, [f"{size:,}" for size in sizes])
+
     plt.xlabel("Dictionary size (words)")
-    plt.ylabel("Speedup (linear time / Trie time)")
-    plt.title("Trie Speedup Compared with Linear Search")
-    plt.grid(axis="y", alpha=0.3)
+    plt.ylabel("Speedup (times faster than linear)")
+    plt.title("Trie Search Speedup Compared with Linear Search")
+
+    plt.axhline(1, linestyle="--", label="Linear baseline")
+    plt.grid(True, alpha=0.3)
+    plt.legend()
     plt.tight_layout()
-    plt.savefig(FIGURES_DIR / "trie_speedup.png", dpi=200)
+
+    plt.savefig(FIGURES_DIR / "search_speedup.png", dpi=200)
     plt.close()
+
+
+# Shows the memory reduction from the linked-list upgrade.
+def create_memory_reduction_graph(rows, sizes):
+
+    memory = {
+        "trie": {},
+        "linked_trie": {},
+    }
+
+    for row in rows:
+
+        implementation = row["implementation"]
+        size = int(row["dictionary_size"])
+
+        if implementation in memory:
+
+            memory[implementation][size] = float(
+                row["peak_ram_mb"]
+            )
+
+    reductions = []
+
+    for size in sizes:
+
+        array_memory = memory["trie"][size]
+        linked_memory = memory["linked_trie"][size]
+
+        reduction = (
+            (array_memory - linked_memory) / array_memory
+        ) * 100
+
+        reductions.append(reduction)
+
+    plt.figure(figsize=(9, 5))
+
+    bars = plt.bar(
+        [f"{size:,}" for size in sizes],
+        reductions
+    )
+
+    plt.bar_label(bars, fmt="%.1f%%", padding=3)
+
+    plt.xlabel("Dictionary size (words)")
+    plt.ylabel("Peak RAM reduction (%)")
+    plt.title("Linked-List Trie Memory Reduction")
+
+    plt.axhline(0, linewidth=1)
+    plt.grid(axis="y", alpha=0.3)
+    plt.margins(y=0.15)
+    plt.tight_layout()
+
+    plt.savefig(
+        FIGURES_DIR / "memory_reduction.png",
+        dpi=200
+    )
+
+    plt.close()
+
+
+def main():
+
+    rows = read_results()
+
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+
+    sizes = sorted({
+        int(row["dictionary_size"]) for row in rows
+    })
+
+    # Graph 1: dictionary loading time.
+    create_graph(
+        rows,
+        sizes,
+        "loading_seconds",
+        "Loading time (seconds)",
+        "Dictionary Loading Time Comparison",
+        "loading_time.png",
+    )
+
+    # Graph 2: average search time.
+    create_graph(
+        rows,
+        sizes,
+        "average_search_ms",
+        "Average search time (ms)",
+        "Autocomplete Search Time Comparison",
+        "search_time.png",
+    )
+
+    # Graph 3: current RAM usage.
+    create_graph(
+        rows,
+        sizes,
+        "current_ram_mb",
+        "Current RAM usage (MB)",
+        "Current Memory Usage Comparison",
+        "current_ram.png",
+    )
+
+    # Graph 4: peak RAM usage.
+    create_graph(
+        rows,
+        sizes,
+        "peak_ram_mb",
+        "Peak RAM usage (MB)",
+        "Peak Memory Usage Comparison",
+        "peak_ram.png",
+    )
+
+    # Graph 5: total execution time.
+    create_graph(
+        rows,
+        sizes,
+        "elapsed_seconds",
+        "Elapsed time (seconds)",
+        "Total Execution Time Comparison",
+        "elapsed_time_comparison.png",
+    )
+
+    # Graph 6: search speedup.
+    create_speedup_graph(rows, sizes)
+
+    # Graph 7: memory reduction.
+    create_memory_reduction_graph(rows, sizes)
 
     print(f"Created graphs in {FIGURES_DIR}")
 

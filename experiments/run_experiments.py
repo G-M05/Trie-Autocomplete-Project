@@ -11,20 +11,42 @@ import re
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "data" / "experiment_dictionaries"
 RESULTS_DIR = PROJECT_ROOT / "results"
+
 RESULTS_FILE = RESULTS_DIR / "results.csv"
+TRIALS_FILE = RESULTS_DIR / "trial_results.csv"
+PREFIX_FILE = DATA_DIR / "search_prefixes.txt"
 
-REPETITIONS = 100
-TEST_PREFIX = "zzzz"
-DATASET_SIZES = [1000, 5000, 10000, 50000, 333862]
+DATASET_SIZES = [100, 1000, 10000, 100000, 333862]
+REPETITIONS = 1000
+TRIALS = 3
 
 
-# Runs a program using the given dictionary and search commands.
-def benchmark(executable, dictionary):
+# Reads the search prefixes from the generated file.
+def load_prefixes():
 
-    dictionary_path = dictionary.relative_to(PROJECT_ROOT).as_posix()
+    prefixes = PREFIX_FILE.read_text(
+        encoding="utf-8"
+    ).splitlines()
+
+    if len(prefixes) != REPETITIONS:
+        raise ValueError("Expected 1000 search prefixes.")
+
+    return prefixes
+
+
+# Runs one program using the given dictionary and prefixes.
+def benchmark(executable, dictionary, prefixes):
+
+    dictionary_path = dictionary.relative_to(
+        PROJECT_ROOT
+    ).as_posix()
 
     commands = [f"load {dictionary_path}"]
-    commands.extend([f"search {TEST_PREFIX}"] * REPETITIONS)
+
+    for prefix in prefixes:
+        commands.append(f"search {prefix}")
+
+    commands.append("memory")
     commands.append("exit")
 
     program_input = "\n".join(commands) + "\n"
@@ -76,7 +98,7 @@ def benchmark(executable, dictionary):
         r"Total suggestions: (\d+)", output
     )
 
-    # Makes sure the program completed all the requested tests.
+    # Checks that all measurements were collected.
     if (
         not loaded_words
         or not loading_times
@@ -86,21 +108,22 @@ def benchmark(executable, dictionary):
         or len(suggestions) != REPETITIONS
     ):
         raise RuntimeError(
-            f"Missing benchmark measurements from {executable.name}"
+            f"Missing benchmark measurements from "
+            f"{executable.name}"
         )
 
-    if int(loaded_words[0]) == 0:
-        raise RuntimeError(
-            f"No words loaded from {dictionary.name}"
-        )
-
-    # Calculates the average search time.
+    # Calculates the average search time for this trial.
     total_search_time = 0
 
     for search_time in search_times:
         total_search_time += float(search_time)
 
     average_search_time = total_search_time / REPETITIONS
+
+    suggestion_counts = []
+
+    for count in suggestions:
+        suggestion_counts.append(int(count))
 
     return {
         "words_loaded": int(loaded_words[0]),
@@ -109,8 +132,36 @@ def benchmark(executable, dictionary):
         "average_search_ms": average_search_time,
         "current_ram_mb": float(current_ram[-1]),
         "peak_ram_mb": max(float(value) for value in peak_ram),
-        "suggestions": int(suggestions[0]),
+        "total_suggestions": sum(suggestion_counts),
+        "suggestion_counts": suggestion_counts,
     }
+
+
+# Calculates the average of a measurement across the trials.
+def calculate_average(trial_rows, measurement):
+
+    total = 0
+
+    for row in trial_rows:
+        total += row[measurement]
+
+    return total / len(trial_rows)
+
+
+# Saves the results to a CSV file.
+def save_results(filename, rows):
+
+    with filename.open(
+        "w", newline="", encoding="utf-8"
+    ) as file:
+
+        writer = csv.DictWriter(
+            file,
+            fieldnames=rows[0].keys()
+        )
+
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def main():
@@ -119,7 +170,6 @@ def main():
     trie_executable = PROJECT_ROOT / "trie.exe"
     linked_executable = PROJECT_ROOT / "linked_trie.exe"
 
-    # Stores the three programs that will be tested.
     programs = [
         ("linear", linear_executable),
         ("trie", trie_executable),
@@ -128,22 +178,23 @@ def main():
 
     # Checks that all three programs have been compiled.
     for name, executable in programs:
+
         if not executable.exists():
             raise FileNotFoundError(
                 f"Missing {executable.name}. Compile it first."
             )
 
+    prefixes = load_prefixes()
+
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    rows = []
+    all_trials = []
+    average_rows = []
 
-    # Tests each program using the same dictionary sizes.
+    # Tests all three programs with each dictionary size.
     for size in DATASET_SIZES:
 
-        if size == 333862:
-            dictionary = PROJECT_ROOT / "data" / "words_by_frequency"
-        else:
-            dictionary = DATA_DIR / f"dictionary_{size}.txt"
+        dictionary = DATA_DIR / f"dictionary_{size}.txt"
 
         if not dictionary.exists():
             raise FileNotFoundError(
@@ -154,61 +205,134 @@ def main():
 
         for name, executable in programs:
 
-            print(f"Testing {name} with {size} words...")
+            trial_rows = []
 
-            measurements = benchmark(executable, dictionary)
+            # Runs each experiment three times.
+            for trial in range(1, TRIALS + 1):
 
-            if measurements["words_loaded"] != size:
-                raise RuntimeError(
-                    f"{name} loaded an unexpected number of words."
+                print(
+                    f"Testing {name} with {size} words "
+                    f"- Trial {trial}/{TRIALS}"
                 )
 
-            # Checks that all three programs return the same count.
-            if expected_suggestions is None:
-                expected_suggestions = measurements["suggestions"]
-
-            elif measurements["suggestions"] != expected_suggestions:
-                raise RuntimeError(
-                    f"Suggestion count mismatch for {name}."
+                measurements = benchmark(
+                    executable,
+                    dictionary,
+                    prefixes
                 )
 
-            elapsed = measurements["elapsed_seconds"]
+                if measurements["words_loaded"] != size:
+                    raise RuntimeError(
+                        f"{name} loaded an unexpected "
+                        f"number of words."
+                    )
 
-            rows.append(
+                # Checks the suggestion count for every prefix.
+                if expected_suggestions is None:
+
+                    expected_suggestions = (
+                        measurements["suggestion_counts"]
+                    )
+
+                elif (
+                    measurements["suggestion_counts"]
+                    != expected_suggestions
+                ):
+                    raise RuntimeError(
+                        f"Suggestion count mismatch for {name} "
+                        f"with {size} words."
+                    )
+
+                row = {
+                    "implementation": name,
+                    "dictionary_size": size,
+                    "trial": trial,
+                    "words_loaded": measurements["words_loaded"],
+                    "queries": REPETITIONS,
+                    "elapsed_seconds": measurements["elapsed_seconds"],
+                    "loading_seconds": measurements["loading_seconds"],
+                    "average_search_ms": measurements["average_search_ms"],
+                    "current_ram_mb": measurements["current_ram_mb"],
+                    "peak_ram_mb": measurements["peak_ram_mb"],
+                    "total_suggestions": measurements["total_suggestions"],
+                }
+
+                trial_rows.append(row)
+                all_trials.append(row)
+
+                print(
+                    f"Loading time: "
+                    f"{row['loading_seconds']:.6f} seconds"
+                )
+
+                print(
+                    f"Average search: "
+                    f"{row['average_search_ms']:.6f} ms"
+                )
+
+                print(
+                    f"Current RAM: "
+                    f"{row['current_ram_mb']:.2f} MB"
+                )
+
+                print(
+                    f"Peak RAM: "
+                    f"{row['peak_ram_mb']:.2f} MB"
+                )
+
+                print()
+
+            # Averages the measurements from the three trials.
+            average_rows.append(
                 {
                     "implementation": name,
                     "dictionary_size": size,
-                    "words_loaded": measurements["words_loaded"],
-                    "prefix": TEST_PREFIX,
+                    "trials": TRIALS,
+                    "words_loaded": size,
                     "queries": REPETITIONS,
-                    "elapsed_seconds": f"{elapsed:.6f}",
-                    "queries_per_second": f"{REPETITIONS / elapsed:.2f}",
-                    "loading_seconds": f"{measurements['loading_seconds']:.6f}",
-                    "average_search_ms": f"{measurements['average_search_ms']:.6f}",
-                    "current_ram_mb": f"{measurements['current_ram_mb']:.2f}",
-                    "peak_ram_mb": f"{measurements['peak_ram_mb']:.2f}",
-                    "suggestions": measurements["suggestions"],
+
+                    "elapsed_seconds": round(
+                        calculate_average(
+                            trial_rows, "elapsed_seconds"
+                        ), 6
+                    ),
+
+                    "loading_seconds": round(
+                        calculate_average(
+                            trial_rows, "loading_seconds"
+                        ), 6
+                    ),
+
+                    "average_search_ms": round(
+                        calculate_average(
+                            trial_rows, "average_search_ms"
+                        ), 6
+                    ),
+
+                    "current_ram_mb": round(
+                        calculate_average(
+                            trial_rows, "current_ram_mb"
+                        ), 2
+                    ),
+
+                    "peak_ram_mb": round(
+                        calculate_average(
+                            trial_rows, "peak_ram_mb"
+                        ), 2
+                    ),
+
+                    "total_suggestions": (
+                        trial_rows[0]["total_suggestions"]
+                    ),
                 }
             )
 
-            print(f"Loading time: {measurements['loading_seconds']:.6f} seconds")
-            print(f"Average search: {measurements['average_search_ms']:.6f} ms")
-            print(f"Current RAM: {measurements['current_ram_mb']:.2f} MB")
-            print(f"Peak RAM: {measurements['peak_ram_mb']:.2f} MB")
-            print()
+    # Saves the individual trials and averaged results.
+    save_results(TRIALS_FILE, all_trials)
+    save_results(RESULTS_FILE, average_rows)
 
-    # Saves the measurements to a CSV file.
-    with RESULTS_FILE.open("w", newline="", encoding="utf-8") as file:
-
-        writer = csv.DictWriter(
-            file,
-            fieldnames=rows[0].keys()
-        )
-
-        writer.writeheader()
-        writer.writerows(rows)
-
-    print(f"Results saved to {RESULTS_FILE}")
+    print(f"Individual trials saved to {TRIALS_FILE}")
+    print(f"Averaged results saved to {RESULTS_FILE}")
 
 
 if __name__ == "__main__":
