@@ -26,7 +26,7 @@ def read_results():
 
 
 # Creates a comparison graph for all three programs.
-def create_graph(rows, sizes, measurement, ylabel, title, filename, log_y=False):
+def create_graph(rows, sizes, measurement, ylabel, title, filename):
 
     plt.figure(figsize=(9, 5))
 
@@ -50,10 +50,9 @@ def create_graph(rows, sizes, measurement, ylabel, title, filename, log_y=False)
 
     plt.xscale("log")
 
-    # Uses a logarithmic y-axis when all measurements are positive.
-    if log_y:
-        if all(float(row[measurement]) > 0 for row in rows):
-            plt.yscale("log")
+    # Uses a logarithmic scale when all measurements are positive.
+    if all(float(row[measurement]) > 0 for row in rows):
+        plt.yscale("log")
 
     plt.xticks(sizes, [f"{size:,}" for size in sizes])
 
@@ -126,7 +125,7 @@ def create_speedup_graph(rows, sizes):
     plt.close()
 
 
-# Shows the memory reduction from the linked-list upgrade.
+# Shows the dictionary memory saved by the linked-list upgrade.
 def create_memory_reduction_graph(rows, sizes):
 
     memory = {
@@ -142,7 +141,7 @@ def create_memory_reduction_graph(rows, sizes):
         if implementation in memory:
 
             memory[implementation][size] = float(
-                row["peak_ram_mb"]
+                row["dictionary_ram_mb"]
             )
 
     reductions = []
@@ -152,9 +151,14 @@ def create_memory_reduction_graph(rows, sizes):
         array_memory = memory["trie"][size]
         linked_memory = memory["linked_trie"][size]
 
-        reduction = (
-            (array_memory - linked_memory) / array_memory
-        ) * 100
+        if array_memory > 0 and linked_memory >= 0:
+
+            reduction = (
+                (array_memory - linked_memory) / array_memory
+            ) * 100
+
+        else:
+            reduction = float("nan")
 
         reductions.append(reduction)
 
@@ -168,7 +172,7 @@ def create_memory_reduction_graph(rows, sizes):
     plt.bar_label(bars, fmt="%.1f%%", padding=3)
 
     plt.xlabel("Dictionary size (words)")
-    plt.ylabel("Peak RAM reduction (%)")
+    plt.ylabel("Dictionary RAM reduction (%)")
     plt.title("Linked-List Trie Memory Reduction")
 
     plt.axhline(0, linewidth=1)
@@ -194,7 +198,7 @@ def main():
         int(row["dictionary_size"]) for row in rows
     })
 
-        # Graph 1: dictionary loading time.
+    # Graph 1: dictionary loading time.
     create_graph(
         rows,
         sizes,
@@ -202,7 +206,6 @@ def main():
         "Loading time (seconds)",
         "Dictionary Loading Time Comparison",
         "loading_time.png",
-        log_y=True,
     )
 
     # Graph 2: average search time.
@@ -213,57 +216,23 @@ def main():
         "Average search time (ms)",
         "Autocomplete Search Time Comparison",
         "search_time.png",
-        log_y=True,
     )
 
-    # Graph 3: current RAM usage.
-    create_graph(
-        rows,
-        sizes,
-        "current_ram_mb",
-        "Current RAM usage (MB)",
-        "Current Memory Usage Comparison",
-        "current_ram.png",
-        log_y=True,
-    )
-
-    # Graph 4: peak RAM usage.
-    create_graph(
-        rows,
-        sizes,
-        "peak_ram_mb",
-        "Peak RAM usage (MB)",
-        "Peak Memory Usage Comparison",
-        "peak_ram.png",
-        log_y=True,
-    )
-
-    # Graph 5: total execution time.
-    create_graph(
-        rows,
-        sizes,
-        "elapsed_seconds",
-        "Elapsed time (seconds)",
-        "Total Execution Time Comparison",
-        "elapsed_time_comparison.png",
-    )
-
-    # Graph 6: search speedup.
-    create_speedup_graph(rows, sizes)
-
-    # Graph 7: memory reduction.
-    create_memory_reduction_graph(rows, sizes)
-
-    # Graph 8: additional RAM used after loading the dictionary.
+    # Graph 3: dictionary memory usage.
     create_graph(
         rows,
         sizes,
         "dictionary_ram_mb",
-        "Additional RAM usage (MB)",
-        "Estimated Dictionary Memory Usage",
+        "Additional RAM after loading (MB)",
+        "Dictionary Memory Usage Comparison",
         "dictionary_ram.png",
-        log_y=True,
     )
+
+    # Graph 4: search speedup.
+    create_speedup_graph(rows, sizes)
+
+    # Graph 5: memory reduction.
+    create_memory_reduction_graph(rows, sizes)
 
     print(f"Created graphs in {FIGURES_DIR}")
 

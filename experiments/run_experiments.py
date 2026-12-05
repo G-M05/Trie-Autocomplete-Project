@@ -309,49 +309,16 @@ def main():
                 print()
 
 
-            # Averages the measurements from the five trials.
+                        # Averages the main performance measurements.
             average_rows.append(
                 {
                     "implementation": name,
                     "dictionary_size": size,
-                    "trials": TRIALS,
-                    "words_loaded": size,
-                    "queries": REPETITIONS,
-
-                    "elapsed_seconds": round(
-                        calculate_average(
-                            trial_rows, "elapsed_seconds"
-                        ), 6
-                    ),
-
-                    "loading_seconds": round(
-                        calculate_average(
-                            trial_rows, "loading_seconds"
-                        ), 6
-                    ),
 
                     "average_search_ms": round(
                         calculate_average(
                             trial_rows, "average_search_ms"
                         ), 6
-                    ),
-
-                    "current_ram_mb": round(
-                        calculate_average(
-                            trial_rows, "current_ram_mb"
-                        ), 2
-                    ),
-
-                    "startup_ram_mb": round(
-                         calculate_average(
-                             trial_rows, "startup_ram_mb"
-                         ), 2
-                    ),
-
-                    "after_load_ram_mb": round(
-                        calculate_average(
-                            trial_rows, "after_load_ram_mb"
-                        ), 2
                     ),
 
                     "dictionary_ram_mb": round(
@@ -360,14 +327,10 @@ def main():
                         ), 2
                     ),
 
-                    "peak_ram_mb": round(
+                    "loading_seconds": round(
                         calculate_average(
-                            trial_rows, "peak_ram_mb"
-                        ), 2
-                    ),
-
-                    "total_suggestions": (
-                        trial_rows[0]["total_suggestions"]
+                            trial_rows, "loading_seconds"
+                        ), 6
                     ),
                 }
             )
